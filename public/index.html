@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f4e8c">
+  <title>Lab Equipment Loan</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <h1 id="appName">Lab Equipment Loan</h1>
+      <button class="link" id="btnWho" hidden></button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="new">New loan</button>
+      <button data-tab="mine">My loans</button>
+      <button data-tab="projects">My projects</button>
+      <button data-tab="counter">Counter</button>
+    </nav>
+  </header>
+
+  <main id="view"></main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

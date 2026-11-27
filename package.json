@@ -1,0 +1,13 @@
+{
+  "name": "lab-loan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply lab-loan --local && wrangler dev",
+    "db:migrate": "wrangler d1 migrations apply lab-loan --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
