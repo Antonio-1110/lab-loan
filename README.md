@@ -2,7 +2,11 @@
 
 This is the Power Apps loan system rebuilt as one Cloudflare Worker. The Worker serves a plain HTML/JS front end and a small JSON API, and stores data in a D1 (SQLite) database. There's no build step and no framework.
 
-**Students** sign in with their NUS student email (it must end in `@u.nus.edu`). The first time, they also enter their full name and matriculation number (`A0123456X`). Each email and each matric number can be registered only once, but two students can share a name. The app only checks that the email *looks* right. It doesn't send students a code.
+**Students** sign in with their NUS student email (it must end in `@u.nus.edu`). The first time, they enter their full name, matriculation number (`A0123456X`) and a 4–6 digit PIN. Each email and each matric number can be registered only once, but two students can share a name. After that, students can switch to **Face ID / fingerprint / screen lock** (a passkey), so on that phone they just tap to sign in. They stay signed in for 90 days.
+
+On a student's first loan, the Counter asks the technician to compare the **student card** with the name and matric number on screen. The button reads "Card checked · issue", and pressing it marks the student as checked for good. A student who forgets their PIN or loses their phone goes to the counter: the technician finds them under **Students**, taps **Reset sign-in**, and gives them a 6-digit code (valid 15 minutes) so they can choose a new PIN. Five wrong PINs lock the account for 15 minutes.
+
+**Opening hours and limits.** Students can register, submit loans, cancel loans and send requests only from **08:00 to 20:00 Singapore time**. Viewing loans and the Counter work at any time. Each student can have at most 2 loans waiting for the technician, 5 new loans a day, 5 edit/return requests a day, 10 projects and 20 items per loan. On top of that, each IP address is allowed 60 API calls a minute, and 10 a minute on the sign-in endpoints. Change these in `wrangler.toml` under `[vars]` and `[[ratelimits]]`.
 
 **Technicians** can open the Counter only if their email is on the `TECHNICIANS` list. They type their email, get a 6-digit code by email (valid for 10 minutes, 5 tries, one new code per minute), and stay signed in for 12 hours. Every confirm and close records the technician's name.
 
@@ -10,9 +14,9 @@ This is the Power Apps loan system rebuilt as one Cloudflare Worker. The Worker 
 | Tab | Who | What |
 |---|---|---|
 | **New loan** | Student | Pick a saved project, add one or more items with quantities, choose "end of semester" or a specific return date, then submit. |
-| **My loans** | Student | Shows each loan with its status (Pending / Issued / Returned / Rejected / Lost / Damaged) and its items. From here the student can send **Request edit** (a new return date and/or a note) or **Request to return**, and can cancel an open request. |
+| **My loans** | Student | Shows each loan with its status (Pending / Issued / Returned / Rejected / Lost / Damaged) and its items. From here the student can send **Request edit** (a new return date and/or a note) or **Request to return**, and can cancel an open request or a loan that hasn't been collected yet. |
 | **My projects** | Student | Add, edit or archive projects (module, project code, supervisor). |
-| **Counter** | Technician | Has three sections. **Waiting for confirmation**: Confirm & issue (one tap) or Reject. **Student requests**: Accept or Decline. Accepting a return marks everything Returned; accepting an edit moves the due date. **Out on loan**: close any single item as Returned, Lost or Damaged; overdue items show in red. The page refreshes itself every 30 seconds. |
+| **Counter** | Technician | Has four sections. **Waiting for confirmation**: Confirm & issue (one tap; on a student's first loan it's "Card checked · issue") or Reject. **Student requests**: Accept or Decline. Accepting a return marks everything Returned; accepting an edit moves the due date. **Out on loan**: close any single item as Returned, Lost or Damaged; overdue items show in red. **Students**: search by matric number, email or name to mark a card as checked or reset someone's sign-in. The page refreshes itself every 30 seconds. |
 
 ## Deploy
 You need Node.js (LTS, from nodejs.org), a free Cloudflare account, and a free Brevo account to send the technician codes.
@@ -47,12 +51,13 @@ Create a file called `.dev.vars` next to `wrangler.toml`:
 DEV_SHOW_CODE="1"
 TECHNICIANS="Test Tech <test@nus.edu.sg>"
 ```
-Then run `npm run dev` and open http://localhost:8787. With `DEV_SHOW_CODE`, no email is sent and the code appears on the Counter page. Never set it on the live site.
+Add `OPEN_TIME="00:00"` and `CLOSE_TIME="24:00"` to it if you're testing outside 08:00–20:00.
+Then run `npm run dev` and open http://localhost:8787. Passkeys work on `localhost` too. With `DEV_SHOW_CODE`, no email is sent and the code appears on the Counter page. Never set it on the live site.
+
+## How strong is the student check?
+Nobody proves they own the email address. Instead, the student card is checked once in person, and after that only the PIN or passkey on the student's phone can use the account. Someone could register with another student's email, but the card check at the counter catches it before any equipment leaves. If you later want students to confirm their email too, the technicians' emailed-code login can be reused (Brevo's free plan allows 300 emails a day).
 
 ## Files
-- `src/worker.js`: the API (`/api/...`) and the rules. This mirrors the Power Automate flows: confirm/reject only Pending items, close only Issued items, one open request per loan, requests only on issued loans, and no return dates in the past.
-- `public/`: `index.html`, `style.css`, `app.js` (the phone-first UI, with tabs at the top and 52 px tap targets).
-- `migrations/0001_init.sql`: the tables `students`, `projects`, `loans` (one row per loan, plus the request fields), `items` (one row per item, each with its own status), and `tech_codes` / `tech_sessions` for the Counter sign-in.
-
-## Limits of the student sign-in
-Students aren't sent a code, so someone who knows another student's `@u.nus.edu` email could sign in as them and see their loans. They still can't issue or close anything, because only verified technicians can. If that matters later, the same email-code login can be switched on for students, but at 300 emails a day on Brevo's free plan.
+- `src/worker.js`: the API and all the rules (opening hours, limits, PIN/passkey sign-in, counter actions).
+- `public/`: the phone-first UI. `public/vendor/webauthn.js` is a bundled copy of `@simplewebauthn/browser`, so there's no build step.
+- `migrations/`: `0001_init.sql` (students, projects, loans, items, technician sign-in) and `0002_student_signin_and_limits.sql` (PIN, passkeys, ID check, reset codes). `npm run db:migrate` applies whichever ones are new.

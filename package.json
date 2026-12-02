@@ -8,6 +8,10 @@
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
     "wrangler": "^4"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.1.0"
   }
 }

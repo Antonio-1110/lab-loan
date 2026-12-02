@@ -14,9 +14,32 @@ database_name = "lab-loan"
 database_id = "REPLACE_WITH_YOUR_D1_ID"   # printed by: npx wrangler d1 create lab-loan
 migrations_dir = "migrations"
 
+# Per-IP burst limits (Cloudflare Rate Limiting binding). namespace_id just has to be unique in your account.
+[[ratelimits]]
+name = "RL_API"          # all API calls
+namespace_id = "4101"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_AUTH"         # sign-in / register / code endpoints
+namespace_id = "4102"
+simple = { limit = 10, period = 60 }
+
 [vars]
 LAB_NAME = "Lab Equipment Loan"
 SEMESTER_END = "2026-12-05"   # "End of semester" return option; update each semester (YYYY-MM-DD)
+
+# Students can register, submit loans and send requests only in these hours (Singapore time).
+# Viewing loans and the technician Counter work at any time.
+OPEN_TIME = "08:00"
+CLOSE_TIME = "20:00"
+
+# Per-student limits
+MAX_PENDING_LOANS = "2"     # loans waiting for the technician at once
+MAX_LOANS_PER_DAY = "5"
+MAX_REQUESTS_PER_DAY = "5"  # edit / return requests
+MAX_PROJECTS = "10"
+MAX_ITEMS_PER_LOAN = "20"
 
 # Who can open the Counter. Format: Name <email>, separated by commas.
 TECHNICIANS = "Lab Technician <technician@nus.edu.sg>"
